@@ -2,8 +2,5 @@
   "appId": "com.andres.diassnorlax",
   "appName": "Días Snorlax",
   "webDir": "www",
-  "backgroundColor": "#061113",
-  "plugins": {
-    "CapacitorHttp": { "enabled": true }
-  }
+  "backgroundColor": "#061113"
 }

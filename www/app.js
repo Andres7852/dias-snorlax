@@ -32,7 +32,8 @@
   }
 
   var S = cargar(), tab = 'hoy', aj = null, edId = null, selDia = hoy(), fHoy = 'all', cola = Promise.resolve();
-  function guardar() { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
+  function badKey(k) { return k === '__proto__' || k === 'constructor' || k === 'prototype'; }
+  function guardar() { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) { aviso('No se pudo guardar (almacenamiento lleno).'); } }
   function cambio() { guardar(); pintar(); programar(); }
   function img(n) { return 's/' + (S.shiny ? 'shiny_' : '') + n + '.gif'; }
 
@@ -42,6 +43,7 @@
   }
   function isOk(f, hid) { return !!(S.log[f] && S.log[f][hid]); }
   function toggle(f, hid) {
+    if (badKey(f) || badKey(hid)) return;
     S.log[f] = S.log[f] || {};
     if (S.log[f][hid]) delete S.log[f][hid]; else S.log[f][hid] = 1;
     try { if (S.log[f][hid] && navigator.vibrate) navigator.vibrate(35); } catch (e) {}
@@ -138,7 +140,7 @@
       var hs = habsDe(d), done = hs.filter(function (x) { return isOk(d, x.id); }).length;
       var ratio = hs.length ? done / hs.length : 0;
       var cls = ratio === 0 ? '' : ratio < 0.5 ? 'l1' : ratio < 1 ? 'l2' : 'l3';
-      cells += '<button class="' + cls + (d === selDia ? ' sel' : '') + '" data-hday="' + d + '" title="' + d + ': ' + done + '/' + hs.length + '"></button>';
+      cells += '<button class="' + cls + (d === selDia ? ' sel' : '') + '" data-hday="' + d + '" aria-label="' + larga(d) + ': ' + done + ' de ' + hs.length + ' hechos" title="' + d + ': ' + done + '/' + hs.length + '"></button>';
     }
     h += '<h2>Últimas 12 semanas</h2><div class="card"><div class="hm-wrap"><div class="hm">' + cells + '</div></div><div class="hm-lbls"><span>Hace 12 sem.</span><span>Hoy</span></div></div>';
 
@@ -226,9 +228,9 @@
       '<label>Nombre<input id="hb-nom" placeholder="Ej: Ir al gym" value="' + esc(hb ? hb.nombre : '') + '"></label>' +
       '<label>Nota (opcional)<input id="hb-nota" placeholder="Ej: Mínimo 40 minutos" value="' + esc(hb ? hb.nota || '' : '') + '"></label>' +
       '<label>Hora de recordatorio (opcional)<input id="hb-hora" type="time" value="' + esc(hb ? hb.hora || '' : '') + '"></label>' +
-      '<label>Días<div class="dias-row">' + DIAS.map(function (l, i) {
+      '<fieldset class="dias-fs"><legend>Días</legend><div class="dias-row">' + DIAS.map(function (l, i) {
         return '<label><input type="checkbox" name="hbd" value="' + i + '"' + (actDias.indexOf(i) >= 0 ? ' checked' : '') + '><span>' + l + '</span></label>';
-      }).join('') + '</div></label>' +
+      }).join('') + '</div></fieldset>' +
       '<div class="acc"><button class="sec" id="cerrar2">Cancelar</button><button class="pri" id="hb-save">Guardar</button></div>';
     $('hoja2').hidden = false;
   }
@@ -277,9 +279,10 @@
 
   function importarTexto(t) {
     try {
+      if (String(t || '').length > 500000) throw 0;
       var o = JSON.parse(t);
-      if (!Array.isArray(o.habitos)) throw 0;
-      localStorage.setItem(K, t); S = cargar(); cambio(); aviso('Copia restaurada');
+      if (!o || typeof o !== 'object' || !Array.isArray(o.habitos)) throw 0;
+      localStorage.setItem(K, JSON.stringify(o)); S = cargar(); cambio(); aviso('Copia restaurada');
     } catch (e) { aviso('Copia inválida.'); }
   }
 
@@ -354,6 +357,7 @@
     var f = e.target.files && e.target.files[0]; if (!f) return;
     var rd = new FileReader(); rd.onload = function () { importarTexto(rd.result); }; rd.readAsText(f);
   });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('hoja2').hidden = true; });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && $('hoja2').hidden && tab !== 'ajustes') { pintar(); programar(); }
   });
